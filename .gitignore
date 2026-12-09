@@ -1,0 +1,37 @@
+# Secrets. A fresh clone generates them with ./scripts/init-env.sh from .env.example
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*credentials*.json
+client_secret*.json
+service-account*.json
+google-services.json
+
+# Local state. Not required to bring the stack back up.
+images/
+uploads/
+logs/
+skill/
+backups/
+data-node/
+data/
+meili_data*/
+*.log
+*.archive
+*.tgz
+
+# Machine-local overrides
+docker-compose.override.yml
+docker-compose.override.yaml
+
+# Editor and OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*~
+node_modules/
