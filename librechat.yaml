@@ -71,6 +71,8 @@ endpoints:
         - "mcp:telegram:send_telegram"
         - "mcp:gmail:*"
         - "mcp:drive:*"
+        - "execute_code"
+        - "file_search"
       ask: []
       deny: []
   custom:
