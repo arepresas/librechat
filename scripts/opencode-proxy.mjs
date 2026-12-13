@@ -168,7 +168,7 @@ const server = http.createServer(async (req, res) => {
       method: req.method,
       headers,
       body,
-      signal: AbortSignal.timeout(300000),
+      signal: AbortSignal.timeout(660000),
     });
 
     const out = {};

@@ -189,7 +189,7 @@ async function askChatCompletions(chat, text) {
       "user-agent": "librechat-telegram-bridge/1.0",
     },
     body: JSON.stringify({ model: AGENT_ID, messages, stream: false }),
-    signal: AbortSignal.timeout(180000),
+    signal: AbortSignal.timeout(600000),
   });
   const payload = await readApi(res);
   if (res.status === 401 || res.status === 403) return "LibreChat rejected the agent key. Check LIBRECHAT_API_KEY.";
@@ -209,7 +209,7 @@ async function postResponses(body) {
       "user-agent": "librechat-telegram-bridge/1.0",
     },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(180000),
+    signal: AbortSignal.timeout(600000),
   });
   return { res, payload: await readApi(res) };
 }
