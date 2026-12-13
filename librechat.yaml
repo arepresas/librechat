@@ -20,6 +20,19 @@ interface:
     create: false
     share: false
     public: false
+  schedules:
+    use: true
+    create: true
+    maxPerUser: 10
+    minIntervalMinutes: 60
+    autoDisableAfterFailures: 5
+    fireConcurrency: 5
+    requireProject: false
+
+# Agent memory: persistent store injected every conversation (Gestor dedupe ledger).
+memory:
+  tokenLimit: 4000
+  charLimit: 10000
 
 registration:
   socialLogins: []
@@ -50,6 +63,16 @@ modelSpecs:
         useResponsesApi: true
 
 endpoints:
+  agents:
+    toolApproval:
+      enabled: true
+      mode: default
+      allow:
+        - "mcp:telegram:send_telegram"
+        - "mcp:gmail:*"
+        - "mcp:drive:*"
+      ask: []
+      deny: []
   custom:
     - name: "OpenCode Go"
       apiKey: "${OPENCODE_API_KEY}"
