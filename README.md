@@ -6,15 +6,15 @@ LibreChat on this server, 24/7, with three pieces the web app does not ship toge
 - Models from an OpenCode Go subscription, through an internal proxy.
 - Telegram: you write to the bot and the agent replies; the agent can also message you.
 
-Caddy requests the certificate and publishes only the chat and the admin panel. Mongo, Meilisearch, Postgres, the proxy, and the Telegram bridge have no public port.
+There is no built-in reverse proxy in this branch (`server_conf`). Nginx Proxy Manager on the host (existing `proxy-manager` container, Docker network `dockervps_default`) terminates TLS and publishes only the chat and the admin panel. Mongo, Meilisearch, Postgres, the proxy, and the Telegram bridge have no public port.
 
-Do not start the stack until the domain and keys are filled in. Without them Caddy cannot get a certificate and the proxy returns 503.
+Do not start the stack until the domain and keys are filled in. Without `OPENCODE_API_KEY` the model proxy returns 503.
 
 ## What you need
 
 - A Linux server with Docker and the Compose v2 plugin. Mongo 8 requires a CPU with AVX.
 - A domain with two DNS names pointing at this server: chat and admin.
-- Ports 80 and 443 open to the internet. Outbound HTTPS to `opencode.ai`, `googleapis.com`, `api.telegram.org`, and Let's Encrypt.
+- Ports 80 and 443 on the host, already published by Nginx Proxy Manager. This stack binds neither. Outbound HTTPS to `opencode.ai`, `googleapis.com`, and `api.telegram.org`.
 - About 4 GB of free RAM and a few GB of disk.
 - A personal OpenCode Console key (`oc_sk_...`) from a workspace with Go, Go Plus, or Go Teams. A key from another product will not work.
 - A Google Cloud project where you can create an OAuth client.
@@ -57,8 +57,7 @@ OPENCODE_API_KEY=oc_sk_...
 Two A (or AAAA) records to the server IP. Do not use a bare IP: Let's Encrypt will not issue a certificate for that.
 
 ```bash
-sudo ufw allow 80/tcp
-sudo ufw allow 443/tcp
+# 80/443 are already published by Nginx Proxy Manager on the host - do not bind them here.
 sudo systemctl enable --now docker
 ```
 
@@ -108,9 +107,9 @@ docker compose up -d
 docker compose ps
 ```
 
-- Chat: `https://chat.example.com`
-- Admin: `https://admin.chat.example.com`
-- On the server itself, bypassing Caddy: `http://127.0.0.1:3080`
+- Chat: `https://librechat.arepresas.top` (via Nginx Proxy Manager, once its Proxy Host exists - see below)
+- Admin: `https://admin.librechat.arepresas.top` (via Nginx Proxy Manager)
+- On the server itself, bypassing NPM: `http://127.0.0.1:3080`
 
 Create the first account with email. That account is the admin. As soon as it exists, turn registration off:
 
@@ -122,7 +121,7 @@ docker compose up -d api
 
 In the web UI, MCP or the composer **+** menu: connect Gmail, then Drive. Each person authorizes their own Google account.
 
-To try it on this machine without a domain, set `DOMAIN_CLIENT` and `DOMAIN_SERVER` to `http://localhost:3080` and start everything except Caddy:
+To try it on this machine without a domain, set `DOMAIN_CLIENT` and `DOMAIN_SERVER` to `http://localhost:3080` and start everything (there is no built-in reverse proxy in this branch):
 
 ```bash
 docker compose up -d api telegram-bridge
@@ -134,6 +133,17 @@ Open `http://localhost:3080`. The admin panel will not work over HTTP. For Gmail
 http://localhost:3080/api/mcp/gmail/oauth/callback
 http://localhost:3080/api/mcp/drive/oauth/callback
 ```
+
+## Nginx Proxy Manager (server_conf)
+
+No built-in reverse proxy and no host 80/443 in this stack. `api` and `admin-panel` join the existing NPM network (`dockervps_default`, declared `external: true` in `docker-compose.yml`); NPM stays untouched by this repo - create the Proxy Hosts in the NPM UI:
+
+| Proxy Host | Forward Scheme | Forward Hostname / IP | Forward Port | Websockets |
+| --- | --- | --- | --- | --- |
+| `librechat.arepresas.top` | `http` | `librechat` (alias of service `api` on `dockervps_default`; container name `LibreChat` also resolves) | `3080` | on |
+| `admin.librechat.arepresas.top` | `http` | `librechat-admin` | `3000` | on |
+
+SSL tab for both: Request a new Let's Encrypt certificate, Force SSL on, HTTP/2 on. `TRUST_PROXY=1` is already set on `api`, so LibreChat trusts NPM forwarded headers.
 
 ## 5. The agent
 
@@ -184,7 +194,7 @@ The default preset is **Company assistant** (`deepseek-v4.1-flash`). To change i
 ## Day to day
 
 ```bash
-docker compose logs -f api telegram-bridge opencode-proxy caddy
+docker compose logs -f api telegram-bridge opencode-proxy
 docker compose pull && docker compose up -d
 ```
 
@@ -213,7 +223,7 @@ Also keep `librechat-app` (LibreChat sessions and files) if you care about histo
 
 | Symptom | Where to look |
 | --- | --- |
-| Caddy does not start, or the certificate never appears | `DOMAIN` and `ADMIN_DOMAIN` must differ, DNS must have propagated, ports 80 and 443 must be open. `docker compose logs caddy` |
+| 502 from Nginx Proxy Manager / certificate never appears in NPM | DNS for `librechat.arepresas.top` must point at this server, the NPM Proxy Host must forward to `librechat:3080` (see below), and `docker compose ps` must show `api` up. Check `docker compose logs api` |
 | `redirect_uri_mismatch` | The Google URI and `DOMAIN_SERVER` must be identical, including `https` |
 | The model says the key is missing, or 503 | `OPENCODE_API_KEY` and `docker compose up -d opencode-proxy api` |
 | 400 MissingSessionID | The proxy should set the header. `docker compose logs opencode-proxy` |

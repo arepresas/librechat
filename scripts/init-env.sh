@@ -91,7 +91,6 @@ else:
 pending = []
 placeholders = {
     "DOMAIN": "chat.example.com",
-    "ACME_EMAIL": "you@example.com",
     "OPENCODE_API_KEY": "",
     "GOOGLE_WORKSPACE_MCP_CLIENT_ID": "",
     "GOOGLE_WORKSPACE_MCP_CLIENT_SECRET": "",

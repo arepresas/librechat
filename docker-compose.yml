@@ -1,5 +1,6 @@
-# LibreChat 24/7: web behind Caddy, OpenCode Go models, Gmail/Drive, and Telegram.
-# Does not publish Mongo, Meilisearch, Postgres, or the proxy. Only 80/443 and, on localhost, 3080 and 3000.
+# LibreChat 24/7 (server_conf): web behind Nginx Proxy Manager, OpenCode Go models, Gmail/Drive, and Telegram.
+# No built-in reverse proxy: NPM on the host (network dockervps_default, host 80/443) proxies librechat.arepresas.top to librechat:3080.
+# Does not publish Mongo, Meilisearch, Postgres, or the proxy. Only localhost 3080/3000 for local debugging.
 name: librechat
 
 x-logging: &logging
@@ -9,29 +10,6 @@ x-logging: &logging
     max-file: "5"
 
 services:
-  caddy:
-    image: caddy:2-alpine
-    container_name: librechat-caddy
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    environment:
-      DOMAIN: ${DOMAIN}
-      ADMIN_DOMAIN: ${ADMIN_DOMAIN}
-      ACME_EMAIL: ${ACME_EMAIL}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
-    depends_on:
-      - api
-      - admin-panel
-    networks:
-      - librechat
-    logging: *logging
-
   api:
     image: registry.librechat.ai/librechat-ai/librechat-dev:latest
     container_name: LibreChat
@@ -76,7 +54,10 @@ services:
       rag_api:
         condition: service_started
     networks:
-      - librechat
+      librechat:
+      npm:
+        aliases:
+          - librechat
     logging: *logging
 
   admin-panel:
@@ -95,6 +76,7 @@ services:
       - api
     networks:
       - librechat
+      - npm
     logging: *logging
 
   mongodb:
@@ -219,6 +201,10 @@ services:
 networks:
   librechat:
     name: librechat
+  # Existing Nginx Proxy Manager network on this server (managed outside this stack).
+  npm:
+    external: true
+    name: dockervps_default
 
 volumes:
   librechat-data:
@@ -229,9 +215,5 @@ volumes:
     name: librechat-meili
   vectordb-data:
     name: librechat-vectordb
-  caddy-data:
-    name: librechat-caddy
-  caddy-config:
-    name: librechat-caddy-config
   telegram-data:
     name: librechat-telegram
