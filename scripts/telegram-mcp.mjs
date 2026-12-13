@@ -12,8 +12,7 @@ function log(...args) {
 }
 
 function send(message) {
-  const json = JSON.stringify(message);
-  process.stdout.write(`Content-Length: ${Buffer.byteLength(json)}\r\n\r\n${json}`);
+  process.stdout.write(`${JSON.stringify(message)}\n`);
 }
 
 function reply(id, result) {
@@ -111,37 +110,17 @@ async function handle(msg) {
   send({ jsonrpc: "2.0", id: msg.id, error: { code: -32601, message: "method not found" } });
 }
 
-let buf = Buffer.alloc(0);
+let buf = "";
+process.stdin.setEncoding("utf8");
 process.stdin.on("data", (chunk) => {
-  buf = Buffer.concat([buf, chunk]);
-  while (true) {
-    const headerEnd = buf.indexOf("\r\n\r\n");
-    if (headerEnd === -1) {
-      const lineEnd = buf.indexOf("\n");
-      if (lineEnd === -1 || buf.includes("Content-Length:")) return;
-      const line = buf.slice(0, lineEnd).toString("utf8").trim();
-      buf = buf.slice(lineEnd + 1);
-      if (!line) continue;
-      try {
-        handle(JSON.parse(line));
-      } catch (err) {
-        log("json", err.message);
-      }
-      continue;
-    }
-    const header = buf.slice(0, headerEnd).toString("utf8");
-    const match = /Content-Length:\s*(\d+)/i.exec(header);
-    if (!match) {
-      buf = buf.slice(headerEnd + 4);
-      continue;
-    }
-    const start = headerEnd + 4;
-    const len = Number(match[1]);
-    if (buf.length < start + len) return;
-    const body = buf.slice(start, start + len).toString("utf8");
-    buf = buf.slice(start + len);
+  buf += chunk;
+  let idx;
+  while ((idx = buf.indexOf("\n")) !== -1) {
+    const line = buf.slice(0, idx).trim();
+    buf = buf.slice(idx + 1);
+    if (!line) continue;
     try {
-      handle(JSON.parse(body));
+      handle(JSON.parse(line));
     } catch (err) {
       log("json", err.message);
     }
