@@ -200,18 +200,28 @@ async function askChatCompletions(chat, text) {
   return extractText(payload) || "The agent returned an empty reply.";
 }
 
-async function postResponses(body) {
-  const res = await fetch(`${API_URL}/api/agents/v1/responses`, {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${API_KEY}`,
-      "content-type": "application/json",
-      "user-agent": "librechat-telegram-bridge/1.0",
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(600000),
-  });
-  return { res, payload: await readApi(res) };
+async function postResponses(body, retries = 2) {
+  let lastErr;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const res = await fetch(`${API_URL}/api/agents/v1/responses`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${API_KEY}`,
+          "content-type": "application/json",
+          "user-agent": "librechat-telegram-bridge/1.0",
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(600000),
+      });
+      return { res, payload: await readApi(res) };
+    } catch (err) {
+      lastErr = err;
+      log('responses fetch failed attempt', attempt + 1, err.message);
+      if (attempt < retries) await sleep(3000 * (attempt + 1));
+    }
+  }
+  throw lastErr;
 }
 
 async function askAgent(chat, text) {
