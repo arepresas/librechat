@@ -34,6 +34,30 @@ memory:
   tokenLimit: 4000
   charLimit: 10000
 
+# PDF/files: text extraction by default; native provider delivery only on
+# vision endpoints (Responses muse-ember-1.1-free $0, Anthropic haiku backup).
+# legacyFileUploadUX lets the user force Text/File Search/Provider per upload.
+fileConfig:
+  fileTokenLimit: 200000
+  legacyFileUploadUX: true
+  defaultLLMDeliveryPath:
+    fallback: text
+    overrides:
+      "application/pdf": text
+  endpoints:
+    default:
+      fileLimit: 5
+      fileSizeLimit: 20
+      totalSizeLimit: 50
+    "OpenCode Go Responses":
+      defaultLLMDeliveryPath:
+        overrides:
+          "application/pdf": provider
+    "OpenCode Go Anthropic":
+      defaultLLMDeliveryPath:
+        overrides:
+          "application/pdf": provider
+
 registration:
   socialLogins: []
 
